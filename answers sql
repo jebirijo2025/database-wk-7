@@ -1,0 +1,137 @@
+-- Make sure we're using the correct database
+USE sales_db;
+
+-- =============================================
+-- QUESTION 1: ACHIEVING 1NF (First Normal Form)
+-- =============================================
+
+-- Create the original ProductDetail table (violates 1NF)
+CREATE TABLE IF NOT EXISTS ProductDetail (
+    OrderID INT,
+    CustomerName VARCHAR(100),
+    Products VARCHAR(255)
+);
+
+-- Clear any existing data and insert sample data
+DELETE FROM ProductDetail;
+INSERT INTO ProductDetail (OrderID, CustomerName, Products) VALUES
+(101, 'John Doe', 'Laptop, Mouse'),
+(102, 'Jane Smith', 'Tablet, Keyboard, Mouse'),
+(103, 'Emily Clark', 'Phone');
+
+-- Display original table (violates 1NF)
+SELECT 'ORIGINAL TABLE (Violates 1NF):' AS TableInfo;
+SELECT * FROM ProductDetail;
+
+-- Transform to 1NF by splitting multi-valued Products column
+CREATE TABLE IF NOT EXISTS ProductDetail_1NF (
+    OrderID INT,
+    CustomerName VARCHAR(100),
+    Product VARCHAR(100)
+);
+
+-- Clear and insert normalized data
+DELETE FROM ProductDetail_1NF;
+INSERT INTO ProductDetail_1NF (OrderID, CustomerName, Product) VALUES
+(101, 'John Doe', 'Laptop'),
+(101, 'John Doe', 'Mouse'),
+(102, 'Jane Smith', 'Tablet'),
+(102, 'Jane Smith', 'Keyboard'),
+(102, 'Jane Smith', 'Mouse'),
+(103, 'Emily Clark', 'Phone');
+
+-- Display 1NF normalized table
+SELECT '1NF NORMALIZED TABLE:' AS TableInfo;
+SELECT * FROM ProductDetail_1NF;
+
+-- =============================================
+-- QUESTION 2: ACHIEVING 2NF (Second Normal Form)
+-- =============================================
+
+-- Create the OrderDetails table (already in 1NF but violates 2NF)
+CREATE TABLE IF NOT EXISTS OrderDetails (
+    OrderID INT,
+    CustomerName VARCHAR(100),
+    Product VARCHAR(100),
+    Quantity INT
+);
+
+-- Clear any existing data and insert sample data
+DELETE FROM OrderDetails;
+INSERT INTO OrderDetails (OrderID, CustomerName, Product, Quantity) VALUES
+(101, 'John Doe', 'Laptop', 2),
+(101, 'John Doe', 'Mouse', 1),
+(102, 'Jane Smith', 'Tablet', 3),
+(102, 'Jane Smith', 'Keyboard', 1),
+(102, 'Jane Smith', 'Mouse', 2),
+(103, 'Emily Clark', 'Phone', 1);
+
+-- Display original OrderDetails table (violates 2NF)
+SELECT 'ORIGINAL ORDERDETAILS TABLE (Violates 2NF):' AS TableInfo;
+SELECT * FROM OrderDetails;
+
+-- Transform to 2NF by removing partial dependencies
+-- Create Orders table (removes CustomerName partial dependency)
+CREATE TABLE IF NOT EXISTS Orders_2NF (
+    OrderID INT PRIMARY KEY,
+    CustomerName VARCHAR(100)
+);
+
+-- Create OrderProducts table (full dependency on composite key)
+CREATE TABLE IF NOT EXISTS OrderProducts_2NF (
+    OrderID INT,
+    Product VARCHAR(100),
+    Quantity INT,
+    PRIMARY KEY (OrderID, Product)
+);
+
+-- Clear and insert data into 2NF normalized tables
+DELETE FROM Orders_2NF;
+DELETE FROM OrderProducts_2NF;
+
+-- Insert into Orders table (removes partial dependency)
+INSERT INTO Orders_2NF (OrderID, CustomerName)
+SELECT DISTINCT OrderID, CustomerName FROM OrderDetails;
+
+-- Insert into OrderProducts table (maintains full dependency)
+INSERT INTO OrderProducts_2NF (OrderID, Product, Quantity)
+SELECT OrderID, Product, Quantity FROM OrderDetails;
+
+-- Display 2NF normalized tables
+SELECT '2NF NORMALIZED - ORDERS TABLE:' AS TableInfo;
+SELECT * FROM Orders_2NF;
+
+SELECT '2NF NORMALIZED - ORDERPRODUCTS TABLE:' AS TableInfo;
+SELECT * FROM OrderProducts_2NF;
+
+-- =============================================
+-- VERIFICATION QUERIES
+-- =============================================
+
+-- Verify 1NF: Check that each row has only one product
+SELECT '1NF VERIFICATION - Products per Order:' AS Verification;
+SELECT 
+    OrderID, 
+    COUNT(*) as ProductCount 
+FROM ProductDetail_1NF 
+GROUP BY OrderID;
+
+-- Verify 2NF: Show the relationship between normalized tables
+SELECT '2NF VERIFICATION - Combined View:' AS Verification;
+SELECT 
+    o.OrderID,
+    o.CustomerName,
+    op.Product,
+    op.Quantity
+FROM Orders_2NF o
+JOIN OrderProducts_2NF op ON o.OrderID = op.OrderID
+ORDER BY o.OrderID, op.Product;
+
+-- =============================================
+-- CLEANUP (Optional - uncomment if you want to remove tables)
+-- =============================================
+-- DROP TABLE IF EXISTS ProductDetail;
+-- DROP TABLE IF EXISTS ProductDetail_1NF;
+-- DROP TABLE IF EXISTS OrderDetails;
+-- DROP TABLE IF EXISTS Orders_2NF;
+-- DROP TABLE IF EXISTS OrderProducts_2NF;
